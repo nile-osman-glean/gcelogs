@@ -1,0 +1,128 @@
+openapi: 3.0.1
+info:
+  title: Vault Key Activator
+  version: "1.0"
+
+# Update this URL whenever you restart ngrok (see http://127.0.0.1:4040 or `curl -s http://127.0.0.1:4040/api/tunnels`).
+servers:
+  - url: https://uncoquettish-deceivably-celia.ngrok-free.dev
+
+paths:
+  /vault/activate:
+    post:
+      summary: Activate a GCP vault key from a pasted gcloud command
+      operationId: activateVaultKey
+      security:
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                vault_key_command:
+                  type: string
+                  description: >
+                    Full `gcloud secrets versions access ...` command pasted from [go/admin](https://go/admin).
+                    Must include `--secret=...` and a shell redirect to a key file path (e.g. `> /tmp/vault-key-....json`).
+                glean_project_id:
+                  type: string
+                  description: >
+                    GCP project ID for `gcloud config set project`. If omitted, derived from the secret name
+                    (e.g. `vault-key-support-sandbox` → `support-sandbox`). The gcloud configuration name
+                    matches this project ID.
+                account_email:
+                  type: string
+                  description: Optional user account for `gcloud config set account` before fetching the secret.
+              required:
+                - vault_key_command
+      responses:
+        "200":
+          description: Activation result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                required:
+                  - success
+                  - message
+        "400":
+          description: Bad input (e.g. could not parse command)
+        "401":
+          description: Invalid or missing X-Api-Key (when server has VAULT_ACTIVATOR_API_KEY set)
+        "500":
+          description: Internal error (e.g. gcloud failure)
+
+  /pubsub/sink:
+    post:
+      summary: Create a Cloud Logging sink to Pub/Sub for glean-customer-event logs
+      operationId: createPubsubSink
+      security:
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                project_id:
+                  type: string
+                  description: GCP project ID (sink name will be glean-{project_id}-pubsub-sink).
+                topic:
+                  type: string
+                  description: Pub/Sub topic ID in that project (destination topic for the sink).
+                describe_after:
+                  type: boolean
+                  default: true
+                  description: If true, run `gcloud logging sinks describe` after create (for debugging).
+              required:
+                - project_id
+                - topic
+      responses:
+        "200":
+          description: Sink created (and optionally described)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  sink_name:
+                    type: string
+                  destination:
+                    type: string
+                  create_output:
+                    type: string
+                    nullable: true
+                  describe_output:
+                    type: string
+                    nullable: true
+                required:
+                  - success
+                  - message
+                  - sink_name
+                  - destination
+        "400":
+          description: Bad input
+        "401":
+          description: Invalid or missing X-Api-Key (when server has VAULT_ACTIVATOR_API_KEY set)
+        "500":
+          description: Internal error (e.g. gcloud failure)
+
+components:
+  securitySchemes:
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: Must match `VAULT_ACTIVATOR_API_KEY` on the server. Not required if that env var is unset.
