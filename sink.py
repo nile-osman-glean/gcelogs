@@ -22,7 +22,7 @@ def sink_name_for_project(project_id: str) -> str:
 
 def create_pubsub_log_sink(project_id: str, topic: str) -> Tuple[str, str]:
     """
-    gcloud logging sinks create glean-{project_id}-pubsub-sink
+    gcloud logging sinks create glean-{project_id}2-pubsub-sink
     -> pubsub.googleapis.com/projects/{project_id}/topics/{topic}
     """
     name = sink_name_for_project(project_id)
